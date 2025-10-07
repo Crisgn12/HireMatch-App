@@ -1,6 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import axios from 'axios';
 
+const SEARCH_HISTORY_KEY = '@search_history';
+
 const API_BASE_URL = 'http://192.168.0.14:8080';
 
 const api = axios.create({
@@ -1139,6 +1141,182 @@ export const verificarOfertaGuardada = async (ofertaId: number): Promise<boolean
     return ofertas.content.some((oferta: any) => oferta.id === ofertaId);
   } catch (error) {
     return false;
+  }
+};
+
+// Tipos para la búsqueda
+export interface BuscarOfertaRequest {
+  textoBusqueda?: string;
+  ubicacion?: string;
+  tipoTrabajo?: 'REMOTO' | 'PRESENCIAL' | 'HIBRIDO';
+  nivelExperiencia?: 'JUNIOR' | 'SEMI_SENIOR' | 'SENIOR' | 'ESPECIALISTA';
+  areaTrabajo?: string;
+  empresaId?: number;
+  urgente?: boolean;
+  destacada?: boolean;
+  salarioMinimo?: number;
+  salarioMaximo?: number;
+  diasRecientes?: number;
+  ordenarPor?: 'relevancia' | 'fecha' | 'salario' | 'aplicaciones';
+  direccionOrden?: 'asc' | 'desc';
+  page?: number;
+  size?: number;
+}
+
+export interface BuscarOfertaResponse {
+  content: JobOffer[];
+  pageable: {
+    pageNumber: number;
+    pageSize: number;
+    sort: {
+      sorted: boolean;
+      unsorted: boolean;
+      empty: boolean;
+    };
+    offset: number;
+    paged: boolean;
+    unpaged: boolean;
+  };
+  totalElements: number;
+  totalPages: number;
+  last: boolean;
+  first: boolean;
+  size: number;
+  number: number;
+  numberOfElements: number;
+  empty: boolean;
+}
+
+export interface JobOffer {
+  id: number;
+  titulo: string;
+  descripcion: string;
+  ubicacion: string;
+  empresaNombre: string;
+  empresaDescripcion: string;
+  tipoTrabajo: string;
+  tipoContrato: string;
+  nivelExperiencia: string;
+  areaTrabajo: string;
+  salarioFormateado: string;
+  mostrarSalario: boolean;
+  fechaPublicacion: string;
+  tiempoPublicacion: string;
+  diasParaCierre: number;
+  urgente: boolean;
+  destacada: boolean;
+  etiquetas: string[];
+  aplicacionRapida: boolean;
+  vistas: number;
+  aplicacionesRecibidas: number;
+  isActiva: boolean;
+}
+
+// Función principal de búsqueda
+export const buscarOfertas = async (
+  request: BuscarOfertaRequest = {},
+  page: number = 0,
+  size: number = 20
+): Promise<BuscarOfertaResponse> => {
+  try {
+    const url = `${API_BASE_URL}/ofertas/buscar?page=${page}&size=${size}`;
+    
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        // No requiere Authorization ya que es público
+      },
+      body: JSON.stringify(request),
+    });
+
+    if (!response.ok) {
+      throw new Error(`Error en la búsqueda: ${response.status}`);
+    }
+
+    const data = await response.json();
+    return data;
+  } catch (error) {
+    console.error('Error al buscar ofertas:', error);
+    throw error;
+  }
+};
+
+// Función para búsqueda rápida por texto
+export const busquedaRapida = async (
+  textoBusqueda: string,
+  page: number = 0,
+  size: number = 20
+): Promise<BuscarOfertaResponse> => {
+  return buscarOfertas(
+    {
+      textoBusqueda,
+      ordenarPor: 'relevancia',
+      direccionOrden: 'desc',
+    },
+    page,
+    size
+  );
+};
+
+// Función para obtener sugerencias de búsqueda
+export const obtenerSugerenciasBusqueda = async (): Promise<string[]> => {
+  // Estas podrían venir de un endpoint específico o ser estáticas
+  return [
+    'Desarrollador Frontend',
+    'Desarrollador Backend',
+    'Diseñador UX/UI',
+    'Product Manager',
+    'Data Scientist',
+    'DevOps Engineer',
+    'Analista de Datos',
+    'Scrum Master',
+    'QA Tester',
+    'Marketing Digital',
+  ];
+};
+
+// Función para cargar más resultados (paginación)
+export const cargarMasResultados = async (
+  requestAnterior: BuscarOfertaRequest,
+  paginaActual: number,
+  size: number = 20
+): Promise<BuscarOfertaResponse> => {
+  return buscarOfertas(requestAnterior, paginaActual + 1, size);
+};
+
+export const guardarBusquedaReciente = async (texto: string): Promise<void> => {
+  try {
+    const historialStr = await AsyncStorage.getItem(SEARCH_HISTORY_KEY);
+    const historial: string[] = historialStr ? JSON.parse(historialStr) : [];
+    
+    // Eliminar duplicados y agregar al inicio
+    const nuevoHistorial = [
+      texto,
+      ...historial.filter(item => item !== texto),
+    ].slice(0, 10); // Mantener solo las últimas 10 búsquedas
+    
+    await AsyncStorage.setItem(SEARCH_HISTORY_KEY, JSON.stringify(nuevoHistorial));
+  } catch (error) {
+    console.error('Error al guardar búsqueda reciente:', error);
+  }
+};
+
+export const obtenerBusquedasRecientes = async (): Promise<string[]> => {
+  try {
+    const historialStr = await AsyncStorage.getItem(SEARCH_HISTORY_KEY);
+    return historialStr ? JSON.parse(historialStr) : [];
+  } catch (error) {
+    console.error('Error al obtener búsquedas recientes:', error);
+    return [];
+  }
+};
+
+export const limpiarBusquedasRecientes = async (): Promise<void> => {
+  try {
+    await AsyncStorage.removeItem(SEARCH_HISTORY_KEY);
+  } catch (error) {
+    console.error('Error al limpiar búsquedas recientes:', error);
   }
 };
 

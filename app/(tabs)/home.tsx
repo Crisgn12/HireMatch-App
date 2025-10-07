@@ -5,7 +5,18 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/MaterialIcons';
 import { Swiper, type SwiperCardRefType } from 'rn-swiper-list';
 import JobOfferCard from '../components/JobOfferCard';
-import { getJobOffers, likeJobOffer, superLikeJobOffer,rejectJobOffer } from '../services/api';
+import SearchBar from '../components/SearchBar';
+import { 
+  getJobOffers, 
+  likeJobOffer, 
+  superLikeJobOffer,
+  rejectJobOffer,
+  busquedaRapida,
+  obtenerSugerenciasBusqueda,
+  obtenerBusquedasRecientes,
+  guardarBusquedaReciente,
+  type BuscarOfertaResponse,
+} from '../services/api';
 
 const { width, height } = Dimensions.get('window');
 
@@ -36,6 +47,13 @@ const Home = () => {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  
+  // Estados para búsqueda
+  const [isSearchMode, setIsSearchMode] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [suggestions, setSuggestions] = useState<string[]>([]);
+  const [currentPage, setCurrentPage] = useState(0);
+  const [hasMoreResults, setHasMoreResults] = useState(true);
 
   // Configurar el header dinámicamente
   useLayoutEffect(() => {
@@ -143,23 +161,80 @@ const Home = () => {
     });
   }, [navigation, likes, superLikes, router]);
 
+  // Cargar sugerencias de búsqueda al montar
   useEffect(() => {
-    const fetchJobOffers = async () => {
-      setLoading(true);
+    const loadSuggestions = async () => {
       try {
-        const response = await getJobOffers();
-        setJobOffers(response.content || []);
-        setCurrentIndex(0);
+        const [apiSuggestions, recentSearches] = await Promise.all([
+          obtenerSugerenciasBusqueda(),
+          obtenerBusquedasRecientes(),
+        ]);
+        setSuggestions([...recentSearches, ...apiSuggestions]);
       } catch (err) {
-        setError((err as Error).message || 'Error al cargar las ofertas');
-      } finally {
-        setLoading(false);
+        console.error('Error al cargar sugerencias:', err);
       }
     };
-    fetchJobOffers();
+    loadSuggestions();
   }, []);
 
-  // ✅ VALIDAR LIKES ANTES DE PROCESAR EL SWIPE RIGHT
+  // Cargar ofertas iniciales
+  useEffect(() => {
+    if (!isSearchMode) {
+      fetchJobOffers();
+    }
+  }, [isSearchMode]);
+
+  const fetchJobOffers = async () => {
+    setLoading(true);
+    try {
+      const response = await getJobOffers();
+      setJobOffers(response.content || []);
+      setCurrentIndex(0);
+      setError(null);
+    } catch (err) {
+      setError((err as Error).message || 'Error al cargar las ofertas');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Manejar búsqueda
+  const handleSearch = async (text: string) => {
+    if (!text.trim()) {
+      handleClearSearch();
+      return;
+    }
+
+    setSearchQuery(text);
+    setIsSearchMode(true);
+    setLoading(true);
+    setCurrentPage(0);
+
+    try {
+      await guardarBusquedaReciente(text);
+      const response: BuscarOfertaResponse = await busquedaRapida(text, 0, 20);
+      
+      setJobOffers(response.content || []);
+      setCurrentIndex(0);
+      setHasMoreResults(!response.last);
+      setError(null);
+    } catch (err) {
+      setError((err as Error).message || 'Error al buscar ofertas');
+      setJobOffers([]);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Limpiar búsqueda y volver al modo normal
+  const handleClearSearch = () => {
+    setSearchQuery('');
+    setIsSearchMode(false);
+    setCurrentPage(0);
+    setHasMoreResults(true);
+    fetchJobOffers();
+  };
+
   const handleSwipedRight = async (index: number) => {
     const job = jobOffers[index];
     if (!job) return;
@@ -176,17 +251,15 @@ const Home = () => {
   const handleSwipedLeft = async (index: number) => {
     const job = jobOffers[index];
     if (!job) return;
-    // Llamar al API para rechazar la oferta
+    
     try {
       await rejectJobOffer(job.id);
-      console.log('Oferta descartada:', job.id);
       setCurrentIndex(index + 1);
     } catch (error) {
       console.error('Error al rechazar la oferta:', error);
     }
   };
 
-  // ✅ VALIDAR SUPER LIKES ANTES DE PROCESAR EL SWIPE TOP
   const handleSwipedTop = async (index: number) => {
     const job = jobOffers[index];
     if (!job) return;
@@ -222,7 +295,6 @@ const Home = () => {
     }
   }, [currentIndex, jobOffers.length]);
 
-  // Crear los componentes de overlay para rn-swiper-list (estilo original)
   const OverlayLabelRight = useCallback(() => {
     return (
       <View style={{
@@ -317,7 +389,6 @@ const Home = () => {
     );
   }, []);
 
-  // Función para renderizar cada carta
   const renderCard = useCallback((job: JobOffer, index: number) => {
     if (!job) {
       return (
@@ -350,7 +421,9 @@ const Home = () => {
     return (
       <View className="flex-1 justify-center items-center bg-gray-50">
         <Icon name="autorenew" size={40} color="#3B82F6" />
-        <Text className="text-gray-700 text-lg font-poppins mt-2">Cargando ofertas...</Text>
+        <Text className="text-gray-700 text-lg font-poppins mt-2">
+          {isSearchMode ? 'Buscando ofertas...' : 'Cargando ofertas...'}
+        </Text>
       </View>
     );
   }
@@ -358,7 +431,22 @@ const Home = () => {
   if (error) {
     return (
       <View className="flex-1 justify-center items-center bg-gray-50">
-        <Text className="text-red-500 font-poppins">{error}</Text>
+        <Icon name="error-outline" size={48} color="#EF4444" />
+        <Text className="text-red-500 font-poppins mt-4">{error}</Text>
+        <Pressable
+          onPress={isSearchMode ? handleClearSearch : fetchJobOffers}
+          style={{
+            backgroundColor: '#3B82F6',
+            paddingHorizontal: 24,
+            paddingVertical: 12,
+            borderRadius: 12,
+            marginTop: 16,
+          }}
+        >
+          <Text style={{ color: 'white', fontWeight: 'bold' }}>
+            {isSearchMode ? 'Volver a inicio' : 'Reintentar'}
+          </Text>
+        </Pressable>
       </View>
     );
   }
@@ -370,11 +458,65 @@ const Home = () => {
     }}
       edges={['right', 'left', 'bottom']}>
       
+      {/* Search Bar */}
+      <SearchBar
+        onSearch={handleSearch}
+        onClear={handleClearSearch}
+        placeholder="Buscar ofertas laborales..."
+        suggestions={suggestions}
+      />
+
+      {/* Search Results Badge */}
+      {isSearchMode && jobOffers.length > 0 && (
+        <View style={{
+          paddingHorizontal: 16,
+          paddingVertical: 8,
+          backgroundColor: 'white',
+          borderBottomWidth: 1,
+          borderBottomColor: '#E5E7EB',
+        }}>
+          <View style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+          }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+              <Icon name="search" size={18} color="#6B7280" />
+              <Text style={{
+                marginLeft: 8,
+                fontSize: 14,
+                color: '#374151',
+                fontFamily: 'Poppins-Regular',
+              }}>
+                Resultados para "{searchQuery}"
+              </Text>
+            </View>
+            <Pressable
+              onPress={handleClearSearch}
+              style={{
+                backgroundColor: '#F3F4F6',
+                paddingHorizontal: 12,
+                paddingVertical: 6,
+                borderRadius: 8,
+              }}
+            >
+              <Text style={{
+                fontSize: 12,
+                color: '#6B7280',
+                fontWeight: '600',
+              }}>
+                Limpiar
+              </Text>
+            </Pressable>
+          </View>
+        </View>
+      )}
+
       {/* Low Balance Warning */}
       {(likes === 0 && superLikes === 0) && (
         <View style={{
           position: 'absolute',
-          top: 10,
+          top: isSearchMode ? 70 : 10,
           left: 16,
           right: 16,
           backgroundColor: '#FEE2E2',
@@ -465,24 +607,19 @@ const Home = () => {
             overlayLabelContainerStyle={{
               borderRadius: 24,
             }}
-            // Configuración para cartas apiladas
             prerenderItems={3}
             loop={false}
-            // Configuración para el efecto de apilado visual y swipes
             translateXRange={[-width / 2, 0, width / 2]}
             translateYRange={[-height / 2, 0, height / 2]}
             rotateInputRange={[-width / 3, 0, width / 3]}
             rotateOutputRange={[-Math.PI / 20, 0, Math.PI / 20]}
-            // Configuración específica para swipe hacia arriba
             swipeVelocityThreshold={800}
-            // Rangos de opacidad para overlays
             inputOverlayLabelTopOpacityRange={[0, -height / 4]}
             outputOverlayLabelTopOpacityRange={[0, 1]}
             inputOverlayLabelRightOpacityRange={[0, width / 4]}
             outputOverlayLabelRightOpacityRange={[0, 1]}
             inputOverlayLabelLeftOpacityRange={[0, -width / 4]}
             outputOverlayLabelLeftOpacityRange={[0, 1]}
-            // Configuración de spring para swipes más responsivos
             swipeTopSpringConfig={{
               damping: 20,
               stiffness: 300,
@@ -511,13 +648,41 @@ const Home = () => {
             backgroundColor: 'white',
             borderRadius: 24,
           }}>
-            <Icon name="check-circle" size={60} color="#10B981" />
+            <Icon 
+              name={isSearchMode ? "search-off" : "check-circle"} 
+              size={60} 
+              color={isSearchMode ? "#9CA3AF" : "#10B981"} 
+            />
             <Text className="text-gray-600 text-center text-lg font-poppins mt-4">
-              ¡Has visto todas las ofertas disponibles!
+              {isSearchMode 
+                ? 'No se encontraron ofertas' 
+                : '¡Has visto todas las ofertas disponibles!'}
             </Text>
-            <Text className="text-gray-500 text-center text-sm font-poppins mt-2">
-              Vuelve más tarde para ver nuevas oportunidades
+            <Text className="text-gray-500 text-center text-sm font-poppins mt-2 px-8">
+              {isSearchMode
+                ? `No hay resultados para "${searchQuery}". Intenta con otros términos.`
+                : 'Vuelve más tarde para ver nuevas oportunidades'}
             </Text>
+            {isSearchMode && (
+              <Pressable
+                onPress={handleClearSearch}
+                style={{
+                  backgroundColor: '#3B82F6',
+                  paddingHorizontal: 24,
+                  paddingVertical: 12,
+                  borderRadius: 12,
+                  marginTop: 16,
+                }}
+              >
+                <Text style={{ 
+                  color: 'white', 
+                  fontWeight: 'bold',
+                  fontFamily: 'Poppins-SemiBold',
+                }}>
+                  Ver todas las ofertas
+                </Text>
+              </Pressable>
+            )}
           </View>
         )}
       </View>
