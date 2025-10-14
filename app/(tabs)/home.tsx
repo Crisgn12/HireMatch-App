@@ -94,7 +94,7 @@ const Home = () => {
       headerLeft: () => (
         <View style={{ marginLeft: 16 }}>
           <Pressable
-            /*onPress={() => router.push("/store")}*/
+            onPress={() => router.push("/store")}
             style={{
               backgroundColor: '#10B981',
               borderRadius: 25,
@@ -320,7 +320,7 @@ const Home = () => {
       const errorMessage = (error as Error).message;
       console.error('Error al dar super like:', errorMessage);
       if (errorMessage.includes('Límite diario de superlikes')) {
-        //router.push('/store');
+        router.push('/store');
       }
     }
   };
@@ -618,7 +618,7 @@ const Home = () => {
             </Text>
           </View>
           <Pressable 
-            /*onPress={() => router.push("/store")}*/
+            onPress={() => router.push("/store")}
             style={{
               backgroundColor: '#EF4444',
               borderRadius: 20,
