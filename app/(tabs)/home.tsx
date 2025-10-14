@@ -1,6 +1,8 @@
-import { useNavigation, useRouter } from 'expo-router';
-import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Dimensions, Pressable, Text, View } from 'react-native';
+import { Picker } from '@react-native-picker/picker';
+import { useFocusEffect, useNavigation, useRouter } from 'expo-router';
+import React, { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import { Dimensions, Modal, Pressable, Text, TouchableOpacity, View } from 'react-native';
+import { RefreshControl, ScrollView, Switch, TextInput } from 'react-native-gesture-handler';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/MaterialIcons';
 import { Swiper, type SwiperCardRefType } from 'rn-swiper-list';
@@ -63,13 +65,61 @@ const Home = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
-  
+
   // Estados para búsqueda
   const [isSearchMode, setIsSearchMode] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [suggestions, setSuggestions] = useState<string[]>([]);
   const [currentPage, setCurrentPage] = useState(0);
   const [hasMoreResults, setHasMoreResults] = useState(true);
+
+  // Estados para filtros avanzados
+  const [filterModalVisible, setFilterModalVisible] = useState(false);
+  const [filtros, setFiltros] = useState<FiltrosAvanzados>({});
+
+  // Fetch all data for the Home screen
+  const fetchHomeData = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      // Fetch user stats
+      const stats = await getUserStats();
+      setLikes(stats.likesDisponibles);
+      setSuperLikes(stats.superlikesDisponibles);
+      setSuscripcionActiva(stats.suscripcionActiva);
+
+      // Fetch job offers
+      const jobResponse = await getJobOffers();
+      setJobOffers(jobResponse.content || []);
+      setCurrentIndex(0);
+
+      // Fetch search suggestions
+      const [apiSuggestions, recentSearches] = await Promise.all([
+        obtenerSugerenciasBusqueda(),
+        obtenerBusquedasRecientes(),
+      ]);
+      setSuggestions([...recentSearches, ...apiSuggestions]);
+    } catch (err) {
+      console.error('Error fetching home data:', err);
+      setError((err as Error).message || 'Error al cargar los datos');
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, []);
+
+  // Fetch data when the screen is focused
+  useFocusEffect(
+    useCallback(() => {
+      fetchHomeData();
+    }, [fetchHomeData])
+  );
+
+  // Manual refresh handler
+  const onRefresh = useCallback(() => {
+    setRefreshing(true);
+    fetchHomeData();
+  }, [fetchHomeData]);
 
   // Configurar el header dinámicamente
   useLayoutEffect(() => {
@@ -454,10 +504,7 @@ const Home = () => {
             marginTop: 16,
           }}
         >
-          <Text style={{ 
-            color: 'white', 
-            fontWeight: 'bold' 
-          }}>
+          <Text style={{ color: 'white', fontWeight: 'bold' }}>
             {isSearchMode ? 'Volver a inicio' : 'Reintentar'}
           </Text>
         </Pressable>
