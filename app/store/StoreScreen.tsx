@@ -1,5 +1,5 @@
-import { useRouter } from 'expo-router';
-import React, { useEffect, useState } from 'react';
+import { useFocusEffect, useRouter } from 'expo-router';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
     ActivityIndicator,
     Alert,
@@ -21,11 +21,7 @@ const StoreScreen = () => {
     const [products, setProducts] = useState<Product[]>([]);
     const [error, setError] = useState<string | null>(null);
 
-    useEffect(() => {
-        loadData();
-    }, []);
-
-    const loadData = async () => {
+    const loadData = useCallback(async () => {
         try {
             setError(null);
             const [stats, productsData] = await Promise.all([
@@ -41,12 +37,22 @@ const StoreScreen = () => {
             setLoading(false);
             setRefreshing(false);
         }
-    };
+    }, []);
 
-    const onRefresh = () => {
+    useEffect(() => {
+        loadData();
+    }, [loadData]);
+
+    useFocusEffect(
+        useCallback(() => {
+            loadData();
+        }, [loadData])
+    );
+
+    const onRefresh = useCallback(() => {
         setRefreshing(true);
         loadData();
-    };
+    }, [loadData]);
 
     const handlePurchase = (product: Product) => {
         router.push({
@@ -56,7 +62,7 @@ const StoreScreen = () => {
                 productName: product.name,
                 productPrice: product.price,
                 productDescription: product.description,
-                productType: product.type, // Add this
+                productType: product.type,
             },
         });
     };
@@ -357,7 +363,7 @@ const StoreScreen = () => {
                                     <Icon name="favorite" size={24} color="#EF4444" />
                                 </View>
                                 <Text style={{ fontSize: 24, fontWeight: 'bold', color: '#1F2937' }}>
-                                    {userStats.likesDisponibles}
+                                    {userStats.suscripcionActiva ? '∞' : userStats.likesDisponibles}
                                 </Text>
                                 <Text style={{ fontSize: 12, color: '#6B7280' }}>Likes</Text>
                             </View>

@@ -1,6 +1,6 @@
-import { useNavigation, useRouter } from 'expo-router';
-import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Dimensions, Pressable, Text, View } from 'react-native';
+import { useFocusEffect, useNavigation, useRouter } from 'expo-router';
+import React, { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import { Dimensions, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/MaterialIcons';
 import { Swiper, type SwiperCardRefType } from 'rn-swiper-list';
@@ -9,6 +9,7 @@ import SearchBar from '../components/SearchBar';
 import {
   busquedaRapida,
   getJobOffers,
+  getUserStats,
   guardarBusquedaReciente,
   likeJobOffer,
   obtenerBusquedasRecientes,
@@ -41,12 +42,14 @@ const Home = () => {
   const router = useRouter();
   const navigation = useNavigation();
   const swiperRef = useRef<SwiperCardRefType>(null);
-  const [likes, setLikes] = useState(1);
-  const [superLikes, setSuperLikes] = useState(1);
+  const [likes, setLikes] = useState<number>(0);
+  const [superLikes, setSuperLikes] = useState<number>(0);
+  const [suscripcionActiva, setSuscripcionActiva] = useState<boolean>(false);
   const [jobOffers, setJobOffers] = useState<JobOffer[]>([]);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
   
   // Estados para búsqueda
   const [isSearchMode, setIsSearchMode] = useState(false);
@@ -54,6 +57,51 @@ const Home = () => {
   const [suggestions, setSuggestions] = useState<string[]>([]);
   const [currentPage, setCurrentPage] = useState(0);
   const [hasMoreResults, setHasMoreResults] = useState(true);
+
+  // Fetch all data for the Home screen
+  const fetchHomeData = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      // Fetch user stats
+      const stats = await getUserStats();
+      console.log('User stats:', stats);
+      setLikes(stats.likesDisponibles);
+      setSuperLikes(stats.superlikesDisponibles);
+      setSuscripcionActiva(stats.suscripcionActiva);
+
+      // Fetch job offers
+      const jobResponse = await getJobOffers();
+      setJobOffers(jobResponse.content || []);
+      setCurrentIndex(0);
+
+      // Fetch search suggestions
+      const [apiSuggestions, recentSearches] = await Promise.all([
+        obtenerSugerenciasBusqueda(),
+        obtenerBusquedasRecientes(),
+      ]);
+      setSuggestions([...recentSearches, ...apiSuggestions]);
+    } catch (err) {
+      console.error('Error fetching home data:', err);
+      setError((err as Error).message || 'Error al cargar los datos');
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, []);
+
+  // Fetch data when the screen is focused
+  useFocusEffect(
+    useCallback(() => {
+      fetchHomeData();
+    }, [fetchHomeData])
+  );
+
+  // Manual refresh handler
+  const onRefresh = useCallback(() => {
+    setRefreshing(true);
+    fetchHomeData();
+  }, [fetchHomeData]);
 
   // Configurar el header dinámicamente
   useLayoutEffect(() => {
@@ -128,7 +176,7 @@ const Home = () => {
               fontSize: 12,
               fontWeight: 'bold',
               color: '#374151'
-            }}>{likes}</Text>
+            }}>{suscripcionActiva ? '∞' : likes}</Text>
           </View>
           
           {/* Super Likes */}
@@ -159,44 +207,7 @@ const Home = () => {
         </View>
       ),
     });
-  }, [navigation, likes, superLikes, router]);
-
-  // Cargar sugerencias de búsqueda al montar
-  useEffect(() => {
-    const loadSuggestions = async () => {
-      try {
-        const [apiSuggestions, recentSearches] = await Promise.all([
-          obtenerSugerenciasBusqueda(),
-          obtenerBusquedasRecientes(),
-        ]);
-        setSuggestions([...recentSearches, ...apiSuggestions]);
-      } catch (err) {
-        console.error('Error al cargar sugerencias:', err);
-      }
-    };
-    loadSuggestions();
-  }, []);
-
-  // Cargar ofertas iniciales
-  useEffect(() => {
-    if (!isSearchMode) {
-      fetchJobOffers();
-    }
-  }, [isSearchMode]);
-
-  const fetchJobOffers = async () => {
-    setLoading(true);
-    try {
-      const response = await getJobOffers();
-      setJobOffers(response.content || []);
-      setCurrentIndex(0);
-      setError(null);
-    } catch (err) {
-      setError((err as Error).message || 'Error al cargar las ofertas');
-    } finally {
-      setLoading(false);
-    }
-  };
+  }, [navigation, likes, superLikes, suscripcionActiva, router]);
 
   // Manejar búsqueda
   const handleSearch = async (text: string) => {
@@ -232,7 +243,7 @@ const Home = () => {
     setIsSearchMode(false);
     setCurrentPage(0);
     setHasMoreResults(true);
-    fetchJobOffers();
+    fetchHomeData();
   };
 
   const handleSwipedRight = async (index: number) => {
@@ -241,7 +252,9 @@ const Home = () => {
     
     try {
       await likeJobOffer(job.id);
-      setLikes(prev => Math.max(0, prev - 1));
+      if (!suscripcionActiva) {
+        setLikes(prev => Math.max(0, prev - 1));
+      }
       setCurrentIndex(index + 1);
     } catch (error) {
       console.error('Error al dar like:', error);
@@ -278,10 +291,10 @@ const Home = () => {
   };
 
   const handleLike = useCallback(() => {
-    if (likes > 0 && swiperRef.current && currentIndex < jobOffers.length) {
+    if ((suscripcionActiva || likes > 0) && swiperRef.current && currentIndex < jobOffers.length) {
       swiperRef.current.swipeRight();
     }
-  }, [likes, currentIndex, jobOffers.length]);
+  }, [suscripcionActiva, likes, currentIndex, jobOffers.length]);
 
   const handleSuperLike = useCallback(async () => {
     if (superLikes > 0 && swiperRef.current && currentIndex < jobOffers.length) {
@@ -410,14 +423,15 @@ const Home = () => {
         job={job}
         likes={likes}
         superLikes={superLikes}
+        suscripcionActiva={suscripcionActiva}
         onLike={handleLike}
         onSuperLike={handleSuperLike}
         onReject={handleReject}
       />
     );
-  }, [likes, superLikes, handleLike, handleSuperLike, handleReject]);
+  }, [likes, superLikes, suscripcionActiva, handleLike, handleSuperLike, handleReject]);
 
-  if (loading) {
+  if (loading && !refreshing) {
     return (
       <View className="flex-1 justify-center items-center bg-gray-50">
         <Icon name="autorenew" size={40} color="#3B82F6" />
@@ -434,7 +448,7 @@ const Home = () => {
         <Icon name="error-outline" size={48} color="#EF4444" />
         <Text className="text-red-500 font-poppins mt-4">{error}</Text>
         <Pressable
-          onPress={isSearchMode ? handleClearSearch : fetchJobOffers}
+          onPress={isSearchMode ? handleClearSearch : fetchHomeData}
           style={{
             backgroundColor: '#3B82F6',
             paddingHorizontal: 24,
@@ -513,7 +527,7 @@ const Home = () => {
       )}
 
       {/* Low Balance Warning */}
-      {(likes === 0 && superLikes === 0) && (
+      {(!suscripcionActiva && likes === 0 && superLikes === 0) && (
         <View style={{
           position: 'absolute',
           top: isSearchMode ? 70 : 10,
@@ -575,12 +589,18 @@ const Home = () => {
       )}
 
       {/* Main Card Area */}
-      <View style={{ 
-        flex: 1,
-        justifyContent: 'center',
-        alignItems: 'center',
-        paddingHorizontal: 20,
-      }}>
+      <ScrollView
+        style={{ flex: 1 }}
+        contentContainerStyle={{
+          flexGrow: 1,
+          justifyContent: 'center',
+          alignItems: 'center',
+          paddingHorizontal: 20,
+        }}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+        }
+      >
         {jobOffers.length > 0 && currentIndex < jobOffers.length ? (
           <Swiper
             ref={swiperRef}
@@ -590,7 +610,7 @@ const Home = () => {
             onSwipeLeft={handleSwipedLeft}
             onSwipeTop={handleSwipedTop}
             onIndexChange={setCurrentIndex}
-            disableRightSwipe={likes <= 0}
+            disableRightSwipe={!suscripcionActiva && likes <= 0}
             disableTopSwipe={superLikes <= 0}
             OverlayLabelRight={OverlayLabelRight}
             OverlayLabelLeft={OverlayLabelLeft}
@@ -685,7 +705,7 @@ const Home = () => {
             )}
           </View>
         )}
-      </View>
+      </ScrollView>
 
       {/* Achievement/Match Notification Area */}
       <View style={{

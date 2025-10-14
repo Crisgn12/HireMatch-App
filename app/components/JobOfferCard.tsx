@@ -5,7 +5,6 @@ import Icon from 'react-native-vector-icons/MaterialIcons';
 
 const { width, height } = Dimensions.get('window');
 
-// Interface based on OfertaFeedResponse
 interface JobOfferCardProps {
   job: {
     id: number;
@@ -25,12 +24,13 @@ interface JobOfferCardProps {
   };
   likes: number;
   superLikes: number;
+  suscripcionActiva: boolean;
   onLike: () => void;
   onSuperLike: () => void;
   onReject: () => void;
 }
 
-const JobOfferCard: React.FC<JobOfferCardProps> = ({ job, likes, superLikes, onLike, onSuperLike, onReject }) => {
+const JobOfferCard: React.FC<JobOfferCardProps> = ({ job, likes, superLikes, suscripcionActiva, onLike, onSuperLike, onReject }) => {
   const router = useRouter();
 
   return (
@@ -38,7 +38,7 @@ const JobOfferCard: React.FC<JobOfferCardProps> = ({ job, likes, superLikes, onL
       className="bg-white rounded-3xl shadow-2xl border border-gray-100 relative overflow-hidden"
       style={{
         width: width * 0.9,
-        height: height * 0.65, // Reducido de 0.70 a 0.65
+        height: height * 0.65,
         elevation: 20,
         shadowOffset: { width: 0, height: 8 },
         shadowOpacity: 0.15,
@@ -195,20 +195,20 @@ const JobOfferCard: React.FC<JobOfferCardProps> = ({ job, likes, superLikes, onL
             {/* Like Button */}
             <Pressable
               onPress={onLike}
-              disabled={likes === 0}
+              disabled={!suscripcionActiva && likes === 0}
               style={{
-                backgroundColor: likes === 0 ? '#D1D5DB' : 'white',
+                backgroundColor: (!suscripcionActiva && likes === 0) ? '#D1D5DB' : 'white',
                 borderRadius: 25,
                 padding: 12,
                 borderWidth: 2,
-                borderColor: likes === 0 ? '#D1D5DB' : '#D1FAE5',
+                borderColor: (!suscripcionActiva && likes === 0) ? '#D1D5DB' : '#D1FAE5',
                 elevation: 4,
                 shadowOffset: { width: 0, height: 2 },
                 shadowOpacity: 0.1,
                 shadowRadius: 4,
               }}
             >
-              <Icon name="favorite" size={24} color={likes === 0 ? 'gray' : '#10B981'} />
+              <Icon name="favorite" size={24} color={(!suscripcionActiva && likes === 0) ? 'gray' : '#10B981'} />
             </Pressable>
           </View>
         </View>
