@@ -6,15 +6,15 @@ import Icon from 'react-native-vector-icons/MaterialIcons';
 import { Swiper, type SwiperCardRefType } from 'rn-swiper-list';
 import JobOfferCard from '../components/JobOfferCard';
 import SearchBar from '../components/SearchBar';
-import { 
-  getJobOffers, 
-  likeJobOffer, 
-  superLikeJobOffer,
-  rejectJobOffer,
+import {
   busquedaRapida,
-  obtenerSugerenciasBusqueda,
-  obtenerBusquedasRecientes,
+  getJobOffers,
   guardarBusquedaReciente,
+  likeJobOffer,
+  obtenerBusquedasRecientes,
+  obtenerSugerenciasBusqueda,
+  rejectJobOffer,
+  superLikeJobOffer,
   type BuscarOfertaResponse,
 } from '../services/api';
 
@@ -75,7 +75,7 @@ const Home = () => {
       headerLeft: () => (
         <View style={{ marginLeft: 16 }}>
           <Pressable
-            /*onPress={() => router.push("/store")}*/
+            onPress={() => router.push("/store")}
             style={{
               backgroundColor: '#10B981',
               borderRadius: 25,
@@ -272,7 +272,7 @@ const Home = () => {
       const errorMessage = (error as Error).message;
       console.error('Error al dar super like:', errorMessage);
       if (errorMessage.includes('Límite diario de superlikes')) {
-        //router.push('/store');
+        router.push('/store');
       }
     }
   };
@@ -557,7 +557,7 @@ const Home = () => {
             </Text>
           </View>
           <Pressable 
-            /*onPress={() => router.push("/store")}*/
+            onPress={() => router.push("/store")}
             style={{
               backgroundColor: '#EF4444',
               borderRadius: 20,

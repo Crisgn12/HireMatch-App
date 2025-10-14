@@ -3,7 +3,7 @@ import axios from 'axios';
 
 const SEARCH_HISTORY_KEY = '@search_history';
 
-const API_BASE_URL = 'http://192.168.0.14:8080';
+const API_BASE_URL = 'https://f310a5d17046.ngrok-free.app';
 
 const api = axios.create({
   baseURL: API_BASE_URL,
@@ -1318,6 +1318,101 @@ export const limpiarBusquedasRecientes = async (): Promise<void> => {
   } catch (error) {
     console.error('Error al limpiar búsquedas recientes:', error);
   }
+};
+
+// Agregar estos métodos a tu services/api.ts
+
+// Interfaces para pagos
+export interface Product {
+  id: number;
+  name: string;
+  description: string;
+  price: number;
+  type: 'LIKE_PACKAGE' | 'SUPERLIKE_PACKAGE' | 'SUBSCRIPTION';
+  quantity?: number;
+  durationInDays?: number;
+  destacado?: boolean;
+}
+
+export interface PagoSuscripcionRequest {
+  callbackUrl: string;
+}
+
+export interface PagoSuscripcionResponse {
+  paymentUrl: string;
+  tilopayLinkId: string;
+  error?: string;
+}
+
+export interface CreatePaymentResponse {
+  paymentUrl: string;
+  tilopayLinkId: string;
+  product?: Product;
+  error?: string;
+}
+
+export interface VerifyPaymentResponse {
+  status: 'COMPLETED' | 'FAILED' | 'ERROR' | 'PENDING';
+  message: string;
+  transaction?: any;
+  paymentDetails?: any;
+}
+
+export interface UserStats {
+  likesDisponibles: number;
+  superlikesDisponibles: number;
+  suscripcionActiva: boolean;
+  nombreSuscripcion?: string;
+  fechaExpiracionSuscripcion?: string;
+}
+
+// Obtener productos disponibles en la tienda
+export const getProducts = async (): Promise<Product[]> => {
+  const response = await api.get('/api/products');
+  return response.data;
+};
+
+// Obtener estadísticas del usuario (likes, superlikes, suscripción)
+export const getUserStats = async (): Promise<UserStats> => {
+  const response = await api.get('/api/user/stats');
+  return response.data;
+};
+
+// Crear un link de pago para suscripción premium
+export const createPremiumPayment = async (): Promise<PagoSuscripcionResponse> => {
+  const request: PagoSuscripcionRequest = {
+    callbackUrl: 'hirematch://payment-result'
+  };
+  
+  const response = await api.post('/api/payments/suscripcion/premium', request);
+  return response.data;
+};
+
+// Crear un link de pago para cualquier producto
+export const createPaymentLink = async (
+  productId: number,
+  deepLinkCallback: boolean = true
+): Promise<CreatePaymentResponse> => {
+  const response = await api.post(
+    `/api/payments/create-payment-link?productId=${productId}&deepLinkCallback=${deepLinkCallback}`
+  );
+  return response.data;
+};
+
+// Verificar y aplicar una transacción
+export const verifyAndApplyPayment = async (
+  tilopayLinkId: string
+): Promise<VerifyPaymentResponse> => {
+  const response = await api.post(`/api/payments/verify-and-apply/${tilopayLinkId}`);
+  return response.data;
+};
+
+// Verificación segura (no lanza excepciones)
+export const safeVerifyPayment = async (
+  tilopayLinkId: string
+): Promise<VerifyPaymentResponse> => {
+  const response = await api.get(`/api/payments/verify/${tilopayLinkId}`);
+  return response.data;
 };
 
 export default api;
