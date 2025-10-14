@@ -1,12 +1,14 @@
+import { Picker } from '@react-native-picker/picker';
 import { useFocusEffect, useNavigation, useRouter } from 'expo-router';
 import React, { useCallback, useLayoutEffect, useRef, useState } from 'react';
-import { Dimensions, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
+import { Dimensions, Modal, Pressable, RefreshControl, ScrollView, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/MaterialIcons';
 import { Swiper, type SwiperCardRefType } from 'rn-swiper-list';
 import JobOfferCard from '../components/JobOfferCard';
 import SearchBar from '../components/SearchBar';
 import {
+  busquedaAvanzada,
   busquedaRapida,
   getJobOffers,
   getUserStats,
@@ -38,6 +40,18 @@ interface JobOffer {
   areaTrabajo?: string;
 }
 
+interface FiltrosAvanzados {
+  ubicacion?: string;
+  tipoTrabajo?: 'REMOTO' | 'PRESENCIAL' | 'HIBRIDO';
+  nivelExperiencia?: 'JUNIOR' | 'MID' | 'SENIOR' | 'LEAD';
+  areaTrabajo?: string;
+  empresaId?: number;
+  urgente?: boolean;
+  destacada?: boolean;
+  salarioMinimo?: number;
+  salarioMaximo?: number;
+}
+
 const Home = () => {
   const router = useRouter();
   const navigation = useNavigation();
@@ -50,13 +64,17 @@ const Home = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
-  
+
   // Estados para búsqueda
   const [isSearchMode, setIsSearchMode] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [suggestions, setSuggestions] = useState<string[]>([]);
   const [currentPage, setCurrentPage] = useState(0);
   const [hasMoreResults, setHasMoreResults] = useState(true);
+
+  // Estados para filtros avanzados
+  const [filterModalVisible, setFilterModalVisible] = useState(false);
+  const [filtros, setFiltros] = useState<FiltrosAvanzados>({});
 
   // Fetch all data for the Home screen
   const fetchHomeData = useCallback(async () => {
@@ -65,7 +83,6 @@ const Home = () => {
     try {
       // Fetch user stats
       const stats = await getUserStats();
-      console.log('User stats:', stats);
       setLikes(stats.likesDisponibles);
       setSuperLikes(stats.superlikesDisponibles);
       setSuscripcionActiva(stats.suscripcionActiva);
@@ -244,6 +261,35 @@ const Home = () => {
     setCurrentPage(0);
     setHasMoreResults(true);
     fetchHomeData();
+  };
+
+  // Manejar filtros avanzados
+  const handleApplyFilters = async () => {
+    setFilterModalVisible(false);
+    setIsSearchMode(true);
+    setLoading(true);
+    setCurrentPage(0);
+
+    try {
+      const response = await busquedaAvanzada(filtros, 0, 20);
+      setJobOffers(response.content || []);
+      setCurrentIndex(0);
+      setHasMoreResults(!response.last);
+      setError(null);
+    } catch (err) {
+      setError((err as Error).message || 'Error al aplicar filtros');
+      setJobOffers([]);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleInputChange = (field: keyof FiltrosAvanzados, value: any) => {
+    setFiltros((prev) => ({ ...prev, [field]: value }));
+  };
+
+  const handleResetFilters = () => {
+    setFiltros({});
   };
 
   const handleSwipedRight = async (index: number) => {
@@ -472,13 +518,23 @@ const Home = () => {
     }}
       edges={['right', 'left', 'bottom']}>
       
-      {/* Search Bar */}
-      <SearchBar
-        onSearch={handleSearch}
-        onClear={handleClearSearch}
-        placeholder="Buscar ofertas laborales..."
-        suggestions={suggestions}
-      />
+      {/* Search Bar with Filter Button */}
+      <View className="flex-row items-center px-4 mt-2">
+        <View className="flex-1">
+          <SearchBar
+            onSearch={handleSearch}
+            onClear={handleClearSearch}
+            placeholder="Buscar ofertas laborales..."
+            suggestions={suggestions}
+          />
+        </View>
+        <TouchableOpacity
+          onPress={() => setFilterModalVisible(true)}
+          className="ml-2 bg-gray-200 rounded-full p-2"
+        >
+          <Icon name="tune" size={24} color="#3B82F6" />
+        </TouchableOpacity>
+      </View>
 
       {/* Search Results Badge */}
       {isSearchMode && jobOffers.length > 0 && (
@@ -696,8 +752,7 @@ const Home = () => {
               >
                 <Text style={{ 
                   color: 'white', 
-                  fontWeight: 'bold',
-                  fontFamily: 'Poppins-SemiBold',
+                  fontWeight: 'bold' 
                 }}>
                   Ver todas las ofertas
                 </Text>
@@ -718,6 +773,155 @@ const Home = () => {
       }}>
         {/* Placeholder for match notifications, achievements, etc. */}
       </View>
+
+      {/* Modal de Filtros Avanzados */}
+      <Modal
+        animationType="slide"
+        transparent={true}
+        visible={filterModalVisible}
+        onRequestClose={() => setFilterModalVisible(false)}
+      >
+        <View className="flex-1 justify-center items-center bg-black/50">
+          <View className="bg-white rounded-2xl p-6 w-11/12 h-5/6 max-w-md">
+            <Text style={{ fontFamily: 'Poppins-SemiBold' }} className="text-xl text-primary text-center mb-4">
+              Filtros Avanzados
+            </Text>
+            <ScrollView>
+              <View className="mb-4">
+                <Text style={{ fontFamily: 'Poppins-SemiBold' }} className="text-gray-700 text-sm mb-1">
+                  Ubicación
+                </Text>
+                <TextInput
+                  style={{ fontFamily: 'Poppins-Regular' }}
+                  className="border border-gray-300 rounded-lg p-2 text-gray-600"
+                  value={filtros.ubicacion || ''}
+                  onChangeText={(text) => handleInputChange('ubicacion', text)}
+                />
+              </View>
+              <View className="mb-4">
+                <Text style={{ fontFamily: 'Poppins-SemiBold' }} className="text-gray-700 text-sm mb-1">
+                  Tipo de Trabajo
+                </Text>
+                <View className="border border-gray-300 rounded-lg p-2 bg-white">
+                  <Picker
+                    selectedValue={filtros.tipoTrabajo || ''}
+                    onValueChange={(value) => handleInputChange('tipoTrabajo', value)}
+                    style={{ fontFamily: 'Poppins-Regular', color: '#4B5563' }}
+                  >
+                    <Picker.Item label="Todos" value="" />
+                    <Picker.Item label="Remoto" value="REMOTO" />
+                    <Picker.Item label="Presencial" value="PRESENCIAL" />
+                    <Picker.Item label="Híbrido" value="HIBRIDO" />
+                  </Picker>
+                </View>
+              </View>
+              <View className="mb-4">
+                <Text style={{ fontFamily: 'Poppins-SemiBold' }} className="text-gray-700 text-sm mb-1">
+                  Nivel de Experiencia
+                </Text>
+                <View className="border border-gray-300 rounded-lg p-2 bg-white">
+                  <Picker
+                    selectedValue={filtros.nivelExperiencia || ''}
+                    onValueChange={(value) => handleInputChange('nivelExperiencia', value)}
+                    style={{ fontFamily: 'Poppins-Regular', color: '#4B5563' }}
+                  >
+                    <Picker.Item label="Todos" value="" />
+                    <Picker.Item label="Junior" value="JUNIOR" />
+                    <Picker.Item label="Mid" value="MID" />
+                    <Picker.Item label="Senior" value="SENIOR" />
+                    <Picker.Item label="Lead" value="LEAD" />
+                  </Picker>
+                </View>
+              </View>
+              <View className="mb-4">
+                <Text style={{ fontFamily: 'Poppins-SemiBold' }} className="text-gray-700 text-sm mb-1">
+                  Área de Trabajo
+                </Text>
+                <TextInput
+                  style={{ fontFamily: 'Poppins-Regular' }}
+                  className="border border-gray-300 rounded-lg p-2 text-gray-600"
+                  value={filtros.areaTrabajo || ''}
+                  onChangeText={(text) => handleInputChange('areaTrabajo', text)}
+                />
+              </View>
+              <View className="mb-4 flex-row justify-between items-center">
+                <Text style={{ fontFamily: 'Poppins-SemiBold' }} className="text-gray-700 text-sm">
+                  Urgente
+                </Text>
+                <Switch
+                  value={filtros.urgente || false}
+                  onValueChange={(value) => handleInputChange('urgente', value)}
+                  trackColor={{ false: '#E5E7EB', true: '#1E40AF' }}
+                  thumbColor={filtros.urgente ? '#ffffff' : '#f4f3f4'}
+                />
+              </View>
+              <View className="mb-4 flex-row justify-between items-center">
+                <Text style={{ fontFamily: 'Poppins-SemiBold' }} className="text-gray-700 text-sm">
+                  Destacada
+                </Text>
+                <Switch
+                  value={filtros.destacada || false}
+                  onValueChange={(value) => handleInputChange('destacada', value)}
+                  trackColor={{ false: '#E5E7EB', true: '#1E40AF' }}
+                  thumbColor={filtros.destacada ? '#ffffff' : '#f4f3f4'}
+                />
+              </View>
+              <View className="mb-4">
+                <Text style={{ fontFamily: 'Poppins-SemiBold' }} className="text-gray-700 text-sm mb-1">
+                  Salario Mínimo
+                </Text>
+                <TextInput
+                  style={{ fontFamily: 'Poppins-Regular' }}
+                  className="border border-gray-300 rounded-lg p-2 text-gray-600"
+                  value={filtros.salarioMinimo?.toString() || ''}
+                  onChangeText={(text) => handleInputChange('salarioMinimo', parseFloat(text) || undefined)}
+                  keyboardType="numeric"
+                />
+              </View>
+              <View className="mb-4">
+                <Text style={{ fontFamily: 'Poppins-SemiBold' }} className="text-gray-700 text-sm mb-1">
+                  Salario Máximo
+                </Text>
+                <TextInput
+                  style={{ fontFamily: 'Poppins-Regular' }}
+                  className="border border-gray-300 rounded-lg p-2 text-gray-600"
+                  value={filtros.salarioMaximo?.toString() || ''}
+                  onChangeText={(text) => handleInputChange('salarioMaximo', parseFloat(text) || undefined)}
+                  keyboardType="numeric"
+                />
+              </View>
+            </ScrollView>
+            <View className="flex-row justify-between mt-4">
+              <TouchableOpacity
+                onPress={handleResetFilters}
+                className="bg-gray-200 rounded-full px-6 py-2 mr-2"
+              >
+                <Text style={{ fontFamily: 'Poppins-SemiBold' }} className="text-gray-700 text-base">
+                  Reiniciar
+                </Text>
+              </TouchableOpacity>
+              <View className="flex-row">
+                <TouchableOpacity
+                  onPress={() => setFilterModalVisible(false)}
+                  className="bg-gray-200 rounded-full px-6 py-2 mr-2"
+                >
+                  <Text style={{ fontFamily: 'Poppins-SemiBold' }} className="text-gray-700 text-base">
+                    Cancelar
+                  </Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  onPress={handleApplyFilters}
+                  className="bg-primary rounded-full px-6 py-2"
+                >
+                  <Text style={{ fontFamily: 'Poppins-SemiBold' }} className="text-white text-base">
+                    Aplicar
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 };
