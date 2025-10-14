@@ -3,7 +3,7 @@ import axios from 'axios';
 
 const SEARCH_HISTORY_KEY = '@search_history';
 
-const API_BASE_URL = 'http://192.168.0.14:8080';
+const API_BASE_URL = 'http://192.168.100.101:8080';
 
 const api = axios.create({
   baseURL: API_BASE_URL,
@@ -1240,6 +1240,25 @@ export const buscarOfertas = async (
     console.error('Error al buscar ofertas:', error);
     throw error;
   }
+};
+
+// Función para obtener el feed de ofertas con filtros
+export const getJobOfferFeed = async (request: BuscarOfertaRequest, page: number = 0, size: number = 20) => {
+  try {
+    const response = await api.post(`/ofertas/feed?page=${page}&size=${size}`, request);
+    return response.data;
+  } catch (error) {
+    throw new Error('Error al obtener el feed de ofertas: ' + (error as Error).message);
+  }
+};
+
+// Actualizar busquedaAvanzada para usar el endpoint correcto
+export const busquedaAvanzada = async (
+  filtros: BuscarOfertaRequest,
+  page: number = 0,
+  size: number = 20
+): Promise<BuscarOfertaResponse> => {
+  return getJobOfferFeed(filtros, page, size);
 };
 
 // Función para búsqueda rápida por texto
