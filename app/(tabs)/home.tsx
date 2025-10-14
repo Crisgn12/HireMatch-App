@@ -1,8 +1,7 @@
 import { Picker } from '@react-native-picker/picker';
 import { useFocusEffect, useNavigation, useRouter } from 'expo-router';
 import React, { useCallback, useLayoutEffect, useRef, useState } from 'react';
-import { Dimensions, Modal, Pressable, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
-import { RefreshControl, ScrollView } from 'react-native-gesture-handler';
+import { Dimensions, Modal, Pressable, RefreshControl, ScrollView, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/MaterialIcons';
 import { Swiper, type SwiperCardRefType } from 'rn-swiper-list';
@@ -65,7 +64,7 @@ const Home = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
-  
+
   // Estados para búsqueda
   const [isSearchMode, setIsSearchMode] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -76,6 +75,7 @@ const Home = () => {
   // Estados para filtros avanzados
   const [filterModalVisible, setFilterModalVisible] = useState(false);
   const [filtros, setFiltros] = useState<FiltrosAvanzados>({});
+
   // Fetch all data for the Home screen
   const fetchHomeData = useCallback(async () => {
     setLoading(true);
@@ -83,7 +83,6 @@ const Home = () => {
     try {
       // Fetch user stats
       const stats = await getUserStats();
-      console.log('User stats:', stats);
       setLikes(stats.likesDisponibles);
       setSuperLikes(stats.superlikesDisponibles);
       setSuscripcionActiva(stats.suscripcionActiva);
@@ -504,10 +503,7 @@ const Home = () => {
             marginTop: 16,
           }}
         >
-          <Text style={{ 
-            color: 'white', 
-            fontWeight: 'bold' 
-          }}>
+          <Text style={{ color: 'white', fontWeight: 'bold' }}>
             {isSearchMode ? 'Volver a inicio' : 'Reintentar'}
           </Text>
         </Pressable>
