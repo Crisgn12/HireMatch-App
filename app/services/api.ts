@@ -3,7 +3,8 @@ import axios from 'axios';
 
 const SEARCH_HISTORY_KEY = '@search_history';
 
-const API_BASE_URL = 'https://f310a5d17046.ngrok-free.app';
+const API_BASE_URL = 'http://192.168.100.101:8080';
+//const API_BASE_URL = 'https://f310a5d17046.ngrok-free.app';
 
 const api = axios.create({
   baseURL: API_BASE_URL,
