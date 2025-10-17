@@ -1,17 +1,18 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import {
-    ActivityIndicator,
-    Alert,
-    Image,
-    Linking,
-    SafeAreaView,
-    ScrollView,
-    Text,
-    TouchableOpacity,
-    View
+  ActivityIndicator,
+  Alert,
+  Image,
+  Linking,
+  SafeAreaView,
+  ScrollView,
+  Text,
+  TouchableOpacity,
+  View
 } from 'react-native';
 import Icon from 'react-native-vector-icons/MaterialIcons';
+import ReportUserModal from '../components/ReportUserModal'; // Adjust path if necessary
 import { getPerfilPublicoPorEmail } from '../services/api';
 
 // Interfaz para los datos del perfil completo
@@ -36,6 +37,7 @@ const UserDetails = () => {
   const [user, setUser] = useState<UserProfileDetails | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [reportModalVisible, setReportModalVisible] = useState(false);
 
   useEffect(() => {
     const fetchUserDetails = async () => {
@@ -225,6 +227,14 @@ const UserDetails = () => {
             </TouchableOpacity>
 
             <TouchableOpacity
+              onPress={() => setReportModalVisible(true)}
+              className="bg-red-500 rounded-full px-6 py-4 flex-row items-center justify-center mb-4"
+            >
+              <Icon name="flag" size={24} color="white" />
+              <Text className="text-white font-poppins-semibold text-lg ml-3">Reportar Usuario</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
               onPress={() => router.back()}
               className="bg-gray-200 rounded-full px-6 py-4"
             >
@@ -233,6 +243,13 @@ const UserDetails = () => {
           </View>
         </View>
       </ScrollView>
+
+      <ReportUserModal
+        visible={reportModalVisible}
+        onClose={() => setReportModalVisible(false)}
+        userId={user.perfilId}
+        userName={user.nombreCompleto}
+      />
     </SafeAreaView>
   );
 };

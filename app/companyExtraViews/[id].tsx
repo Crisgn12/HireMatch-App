@@ -2,6 +2,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, SafeAreaView, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import Icon from 'react-native-vector-icons/MaterialIcons';
+import ReportJobModal from '../components/ReportJobModal'; // Adjust path if necessary
 import { deleteJobOffer, getJobOfferDetails, getMatchesByOffer, getUserProfile } from '../services/api';
 
 // Interfaz para los datos de una oferta laboral detallada
@@ -53,6 +54,7 @@ const JobDetails = () => {
   const [error, setError] = useState<string | null>(null);
   const [isOwner, setIsOwner] = useState(false);
   const [matchesLoading, setMatchesLoading] = useState(false);
+  const [reportModalVisible, setReportModalVisible] = useState(false);
 
   useEffect(() => {
     const fetchJobDetails = async () => {
@@ -308,12 +310,27 @@ const JobDetails = () => {
         )}
 
         <TouchableOpacity
+          onPress={() => setReportModalVisible(true)}
+          className="bg-orange-500 rounded-full px-6 py-2 mt-4 flex-row items-center justify-center"
+        >
+          <Icon name="flag" size={20} color="white" />
+          <Text className="text-white font-poppins-semibold text-base text-center ml-2">Reportar Oferta</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
           onPress={() => router.back()}
           className="bg-gray-200 rounded-full px-6 py-2 mt-2"
         >
           <Text className="text-gray-700 font-poppins-semibold text-base text-center">Volver</Text>
         </TouchableOpacity>
       </ScrollView>
+
+      <ReportJobModal
+        visible={reportModalVisible}
+        onClose={() => setReportModalVisible(false)}
+        jobId={job.id}
+        jobTitle={job.titulo}
+      />
     </SafeAreaView>
   );
 };

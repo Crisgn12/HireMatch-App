@@ -3,7 +3,7 @@ import axios from 'axios';
 
 const SEARCH_HISTORY_KEY = '@search_history';
 
-const API_BASE_URL = 'http://192.168.100.101:8080';
+const API_BASE_URL = 'http://192.168.0.16:8080';
 //const API_BASE_URL = 'https://f310a5d17046.ngrok-free.app';
 
 const api = axios.create({
@@ -1433,6 +1433,72 @@ export const safeVerifyPayment = async (
 ): Promise<VerifyPaymentResponse> => {
   const response = await api.get(`/api/payments/verify/${tilopayLinkId}`);
   return response.data;
+};
+
+// Interfaces para reportes
+export interface ReporteUsuarioRequest {
+  perfilId?: number; // Changed from reportadoId to perfilId
+  ofertaId?: number;
+  tipo: string;
+  motivo: string;
+}
+
+export interface ReporteResponse {
+  mensaje: string;
+  success: boolean;
+}
+
+export const TIPOS_REPORTE_USUARIO = [
+  { value: 'SPAM', label: 'Spam o contenido irrelevante' },
+  { value: 'ACOSO', label: 'Acoso o comportamiento inapropiado' },
+  { value: 'CONTENIDO_INAPROPIADO', label: 'Contenido inapropiado u ofensivo' },
+  { value: 'FRAUDE', label: 'Perfil falso o fraudulento' },
+  { value: 'OTRO', label: 'Otro motivo' },
+];
+
+export const TIPOS_REPORTE_OFERTA = [
+  { value: 'OFERTA_ENGAÑOSA', label: 'Oferta engañosa o fraudulenta' },
+  { value: 'SPAM', label: 'Spam o contenido duplicado' },
+  { value: 'CONTENIDO_INAPROPIADO', label: 'Contenido inapropiado u ofensivo' },
+  { value: 'DISCRIMINACION', label: 'Contenido discriminatorio' },
+  { value: 'SALARIO_ENGAÑOSO', label: 'Información salarial engañosa' },
+  { value: 'OTRO', label: 'Otro motivo' },
+];
+
+/**
+ * Reportar un usuario
+ */
+export const reportarUsuario = async (
+  perfilId: number,
+  tipo: string,
+  motivo: string
+): Promise<string> => {
+  const request: ReporteUsuarioRequest = {
+    perfilId,
+    tipo,
+    motivo,
+  };
+
+  const response = await api.post('/reportes/usuario', request);
+  return response.data.mensaje; // Updated to return mensaje field from ReporteResponse
+};
+
+/**
+ * Reportar una oferta laboral
+ */
+export const reportarOferta = async (
+  ofertaId: number,
+  tipo: string,
+  motivo: string
+): Promise<string> => {
+  const request: ReporteUsuarioRequest = {
+    ofertaId,
+    tipo,
+    motivo,
+  };
+
+  const response = await api.post('/reportes/oferta', request); // Fixed endpoint to /reportes/oferta
+  return response.data.mensaje; // Updated to return mensaje field from ReporteResponse
 };
 
 export default api;
