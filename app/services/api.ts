@@ -1467,10 +1467,9 @@ export const safeVerifyPayment = async (
   return response.data;
 };
 
-// Interfaces para reportes
-export interface ReporteUsuarioRequest {
-  perfilId?: number; // Changed from reportadoId to perfilId
-  ofertaId?: number;
+// --- DTOs para Reportes de Oferta ---
+export interface ReporteOfertaRequest {
+  ofertaId: number; // requerido
   tipo: string;
   motivo: string;
 }
@@ -1505,14 +1504,14 @@ export const reportarUsuario = async (
   tipo: string,
   motivo: string
 ): Promise<string> => {
-  const request: ReporteUsuarioRequest = {
+  const request = {
     perfilId,
     tipo,
     motivo,
   };
 
   const response = await api.post('/reportes/usuario', request);
-  return response.data.mensaje; // Updated to return mensaje field from ReporteResponse
+  return response.data.mensaje || 'Reporte enviado correctamente';
 };
 
 /**
@@ -1523,14 +1522,14 @@ export const reportarOferta = async (
   tipo: string,
   motivo: string
 ): Promise<string> => {
-  const request: ReporteUsuarioRequest = {
+  const request: ReporteOfertaRequest = {
     ofertaId,
     tipo,
     motivo,
   };
 
-  const response = await api.post('/reportes/oferta', request); // Fixed endpoint to /reportes/oferta
-  return response.data.mensaje; // Updated to return mensaje field from ReporteResponse
+  const response = await api.post('/reportes/oferta', request);
+  return response.data.mensaje || 'Reporte de oferta enviado correctamente';
 };
 
 export default api;
