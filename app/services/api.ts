@@ -1,9 +1,55 @@
+// --- Pago de Paquete de Super Likes ---
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import axios from 'axios';
+export interface PagoSuperLikesRequest {
+  productId: number;
+  callbackUrl: string;
+}
+
+export interface PagoSuperLikesResponse {
+  paymentUrl: string;
+  tilopayLinkId: string;
+  error?: string;
+}
+
+export const createSuperLikesPayment = async (
+  productId: number,
+  callbackUrl: string = 'hirematch://payment-result'
+): Promise<PagoSuperLikesResponse> => {
+  const request: PagoSuperLikesRequest = {
+    productId,
+    callbackUrl,
+  };
+  const response = await api.post('/api/payments/superlikes', request);
+  return response.data;
+};
+// --- Pago de Paquete de Likes ---
+export interface PagoLikesRequest {
+  productId: number;
+  callbackUrl: string;
+}
+
+export interface PagoLikesResponse {
+  paymentUrl: string;
+  tilopayLinkId: string;
+  error?: string;
+}
+
+export const createLikesPayment = async (
+  productId: number,
+  callbackUrl: string = 'hirematch://payment-result'
+): Promise<PagoLikesResponse> => {
+  const request: PagoLikesRequest = {
+    productId,
+    callbackUrl,
+  };
+  const response = await api.post('/api/payments/likes', request);
+  return response.data;
+};
 
 const SEARCH_HISTORY_KEY = '@search_history';
 
-const API_BASE_URL = 'http://192.168.0.16:8080';
+const API_BASE_URL = 'http://192.168.100.201:8080';
 //const API_BASE_URL = 'https://f310a5d17046.ngrok-free.app';
 
 const api = axios.create({
@@ -822,20 +868,6 @@ export interface EstadisticasEmpresaResponse {
   totalRechazosPostulante: number;
   totalContactados: number;
   totalVistas: number;
-  tasaAceptacion: number;
-  tasaRechazoEmpresa: number;
-  tasaRechazo: number;
-  tasaContacto: number;
-}
-
-export interface EstadisticasOfertaResponse {
-  vistasOferta: number;
-  totalPostulaciones: number;
-  totalMatches: number;
-  totalSuperlikes: number;
-  totalRechazosEmpresa: number;
-  totalRechazosPostulante: number;
-  totalContactados: number;
   tasaAceptacion: number;
   tasaRechazoEmpresa: number;
   tasaRechazo: number;

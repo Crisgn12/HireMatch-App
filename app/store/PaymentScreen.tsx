@@ -2,16 +2,16 @@ import * as Linking from 'expo-linking';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useState } from 'react';
 import {
-    ActivityIndicator,
-    Alert,
-    Pressable,
-    Text,
-    View,
+  ActivityIndicator,
+  Alert,
+  Pressable,
+  Text,
+  View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/MaterialIcons';
 import { WebView } from 'react-native-webview';
-import { createPaymentLink, createPremiumPayment } from '../services/api';
+import { createLikesPayment, createPaymentLink, createPremiumPayment, createSuperLikesPayment, verifyAndApplyPayment } from '../services/api';
 
 const PaymentScreen = () => {
   const router = useRouter();
@@ -31,12 +31,22 @@ const PaymentScreen = () => {
     setLoading(true);
     try {
       if (productType === 'SUBSCRIPTION') {
-        // Call createPremiumPayment for subscriptions
+        // Suscripción premium
         const response = await createPremiumPayment();
         setPaymentUrl(response.paymentUrl);
         setTilopayLinkId(response.tilopayLinkId);
+      } else if (productType === 'LIKE_PACKAGE') {
+        // Paquete de likes
+        const response = await createLikesPayment(productId, 'hirematch://payment-result');
+        setPaymentUrl(response.paymentUrl);
+        setTilopayLinkId(response.tilopayLinkId);
+      } else if (productType === 'SUPERLIKE_PACKAGE') {
+        // Paquete de super likes
+        const response = await createSuperLikesPayment(productId, 'hirematch://payment-result');
+        setPaymentUrl(response.paymentUrl);
+        setTilopayLinkId(response.tilopayLinkId);
       } else {
-        // Call createPaymentLink for non-subscription products
+        // Otros productos
         const response = await createPaymentLink(productId, true);
         setPaymentUrl(response.paymentUrl);
         setTilopayLinkId(response.tilopayLinkId);
@@ -47,74 +57,64 @@ const PaymentScreen = () => {
     }
   };
 
-  const handleWebViewNavigation = (navState: { url: string }) => {
-  const { url } = navState;
-  console.log('WebView navigating to:', url);
-
-  // Handle TiloPay finish URL (for Expo Go testing)
-  if (url.includes('app.tilopay.com/admin/finishTiloLink')) {
-    console.log('Detected TiloPay finish URL:', url);
-    try {
-      const { queryParams } = Linking.parse(url);
-      console.log('Parsed query params:', queryParams);
-
-      if (queryParams?.code === '1') {
-        console.log('Payment successful (code=1). Navigating to home.');
-        Alert.alert('Éxito', 'Pago completado con éxito. Redirigiendo a home...');
-        try {
+  const handleWebViewNavigation = async (navState: { url: string }) => {
+    const { url } = navState;
+    // Handle TiloPay finish URL (for Expo Go testing)
+    if (url.includes('app.tilopay.com/admin/finishTiloLink')) {
+      try {
+        const { queryParams } = Linking.parse(url);
+        if (queryParams?.code === '1') {
+          if (tilopayLinkId) {
+            try {
+              const verifyResult = await verifyAndApplyPayment(tilopayLinkId);
+              // ...solo navegación, sin alerts extra...
+            } catch (e) {
+              Alert.alert('Advertencia', 'El pago fue exitoso pero no se pudo verificar automáticamente.');
+            }
+          } else {
+            Alert.alert('Éxito', 'Pago completado con éxito. Redirigiendo a home...');
+          }
           router.replace('/home');
-          console.log('Navigation to /home triggered');
-        } catch (navError) {
-          console.error('Navigation error:', navError);
-          Alert.alert('Error', 'No se pudo navegar a la pantalla de inicio');
+        } else {
           router.back();
         }
-      } else {
-        console.warn('Payment failed or unknown status:', queryParams?.code);
-        Alert.alert('Error', 'El pago no se completó correctamente. Código: ' + (queryParams?.code || 'Desconocido'));
+      } catch (error) {
         router.back();
       }
-    } catch (error) {
-      console.error('Error parsing finish URL:', error);
-      Alert.alert('Error', 'No se pudo procesar la redirección de pago: ' + (error as Error).message);
-      router.back();
+      return false;
     }
-    return false;
-  }
 
-  // Handle deep link (for development client)
-  if (url.startsWith('hirematch://')) {
-    console.log('Detected deep link:', url);
-    try {
-      const { hostname, queryParams } = Linking.parse(url);
-      console.log('Parsed deep link - hostname:', hostname, 'queryParams:', queryParams);
-
-      if (hostname === 'payment-result' && queryParams?.code === '1') {
-        console.log('Payment successful (deep link). Navigating to home.');
-        Alert.alert('Éxito', 'Pago completado con éxito. Redirigiendo a home...');
-        try {
+    // Handle deep link (for development client)
+    if (url.startsWith('hirematch://')) {
+      try {
+        const { hostname, queryParams } = Linking.parse(url);
+        if (hostname === 'payment-result' && queryParams?.code === '1') {
+          if (tilopayLinkId) {
+            try {
+              const verifyResult = await verifyAndApplyPayment(tilopayLinkId);
+              if (verifyResult.status === 'COMPLETED') {
+                Alert.alert('Éxito', 'Pago aplicado correctamente: ' + (verifyResult.message || ''));
+              } else {
+                Alert.alert('Advertencia', 'El pago fue exitoso pero la aplicación de la compra no fue completada: ' + (verifyResult.message || ''));
+              }
+            } catch (e) {
+              Alert.alert('Advertencia', 'El pago fue exitoso pero no se pudo verificar automáticamente.');
+            }
+          } else {
+            Alert.alert('Éxito', 'Pago completado con éxito. Redirigiendo a home...');
+          }
           router.replace('/home');
-          console.log('Navigation to /home triggered');
-        } catch (navError) {
-          console.error('Navigation error:', navError);
-          Alert.alert('Error', 'No se pudo navegar a la pantalla de inicio');
+        } else {
           router.back();
         }
-      } else {
-        console.warn('Invalid deep link or payment failed:', hostname, queryParams);
-        Alert.alert('Error', 'El pago no se completó correctamente.');
+      } catch (error) {
         router.back();
       }
-    } catch (error) {
-      console.error('Error parsing deep link:', error);
-      Alert.alert('Error', 'No se pudo procesar la redirección de pago: ' + (error as Error).message);
-      router.back();
+      return false;
     }
-    return false;
-  }
 
-  return true;
-};
+    return true;
+  };
 
   // Si ya tenemos la URL de pago, mostrar el WebView
   if (paymentUrl) {
