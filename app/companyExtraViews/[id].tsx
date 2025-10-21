@@ -2,7 +2,8 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, SafeAreaView, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import Icon from 'react-native-vector-icons/MaterialIcons';
-import { deleteJobOffer, getJobOfferDetails, getUserProfile } from '../services/api';
+import ReportJobModal from '../components/ReportJobModal'; // Adjust path if necessary
+import { deleteJobOffer, getJobOfferDetails, getMatchesByOffer, getUserProfile } from '../services/api';
 
 // Interfaz para los datos de una oferta laboral detallada
 interface JobOfferDetails {
@@ -52,6 +53,8 @@ const JobDetails = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [isOwner, setIsOwner] = useState(false);
+  const [matchesLoading, setMatchesLoading] = useState(false);
+  const [reportModalVisible, setReportModalVisible] = useState(false);
 
   useEffect(() => {
     const fetchJobDetails = async () => {
@@ -60,7 +63,7 @@ const JobDetails = () => {
           throw new Error('ID de oferta no válido');
         }
         const jobId = parseInt(id, 10);
-        
+
         // Obtener detalles de la oferta
         const response = await getJobOfferDetails(jobId);
         console.log('Raw job offer details response:', JSON.stringify(response, null, 2));
@@ -94,7 +97,7 @@ const JobDetails = () => {
           console.log('Raw user profile response:', JSON.stringify(userProfile, null, 2));
           console.log('Comparing userProfile.tipoPerfil:', userProfile.tipoPerfil, 'with "EMPRESA"');
           console.log('Comparing userProfile.empresaId:', userProfile.empresaId, 'with response.empresaId:', response.empresaId);
-          
+
           if (userProfile.tipoPerfil?.toLowerCase() === 'empresa' && userProfile.empresaId != null && userProfile.empresaId === response.empresaId) {
             console.log('User is the owner of the job offer');
             setIsOwner(true);
@@ -165,6 +168,22 @@ const JobDetails = () => {
     );
   };
 
+  const handleViewMatches = async () => {
+    if (!job) return;
+    setMatchesLoading(true);
+    try {
+      const data = await getMatchesByOffer(job.id);
+      router.push({
+        pathname: '../companyExtraViews/matches',
+        params: { matches: JSON.stringify(data) },
+      });
+    } catch (err) {
+      Alert.alert('Error', 'No se pudieron cargar los matches');
+    } finally {
+      setMatchesLoading(false);
+    }
+  };
+
   if (loading) {
     return (
       <SafeAreaView className="flex-1 justify-center items-center bg-gray-50">
@@ -213,23 +232,48 @@ const JobDetails = () => {
           <Text className="text-sm text-gray-500 mr-2">• {job.tipoContratoDescripcion}</Text>
           <Text className="text-sm text-gray-500">• {job.nivelExperiencia}</Text>
         </View>
-        
+
         <Text className="text-lg font-poppins-semibold text-gray-700 mb-2">Descripción</Text>
         <Text className="text-gray-600 mb-4">{job.descripcion}</Text>
-        
+
         <Text className="text-lg font-poppins-semibold text-gray-700 mb-2">Área de Trabajo</Text>
         <Text className="text-gray-600 mb-4">{job.areaTrabajo}</Text>
-        
+
         <Text className="text-lg font-poppins-semibold text-gray-700 mb-2">Salario</Text>
         <Text className="text-gray-600 mb-4">{job.salarioFormateado}</Text>
-        
+
         <Text className="text-lg font-poppins-semibold text-gray-700 mb-2">Aplicaciones Recibidas</Text>
         <Text className="text-gray-600 mb-4">{job.aplicacionesRecibidas}</Text>
-        
+
         <Text className="text-sm text-gray-400 mb-4">{job.tiempoPublicacion}</Text>
-        
+
         {isOwner && (
           <View className="flex-col">
+            <TouchableOpacity
+              onPress={() => router.push(`../applicants/${job.id}`)}
+              className="bg-green-500 rounded-full px-6 py-2 mt-4 flex-row items-center justify-center"
+            >
+              <Icon name="people" size={20} color="white" />
+              <Text className="text-white font-poppins-semibold text-base text-center ml-2">
+                Ver Postulantes ({job.aplicacionesRecibidas})
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={handleViewMatches}
+              className="bg-yellow-400 rounded-full px-6 py-2 mt-4 flex-row items-center justify-center"
+              disabled={matchesLoading}
+            >
+              {matchesLoading ? (
+                <ActivityIndicator color="white" />
+              ) : (
+                <>
+                  <Icon name="favorite" size={20} color="white" />
+                  <Text className="text-white font-poppins-semibold text-base text-center ml-2">
+                    Ver Matches
+                  </Text>
+                </>
+              )}
+            </TouchableOpacity>
             <TouchableOpacity
               onPress={handleEdit}
               className="bg-blue-500 rounded-full px-6 py-2 mt-4 flex-row items-center justify-center"
@@ -244,9 +288,18 @@ const JobDetails = () => {
               <Icon name="delete" size={20} color="white" />
               <Text className="text-white font-poppins-semibold text-base text-center ml-2">Eliminar Oferta</Text>
             </TouchableOpacity>
+            <TouchableOpacity
+              onPress={() => router.push(`../offerStats/${job.id}`)}
+              className="bg-purple-500 rounded-full px-6 py-2 mt-4 flex-row items-center justify-center"
+            >
+                <Icon name="bar-chart" size={20} color="white" />
+                <Text className="text-white font-poppins-semibold text-base text-center ml-2">
+                  Ver Estadísticas
+                </Text>
+            </TouchableOpacity>
           </View>
         )}
-        
+
         {!isOwner && (
           <TouchableOpacity
             onPress={() => Alert.alert('Aplicar', 'Función de aplicación simulada')}
@@ -255,7 +308,15 @@ const JobDetails = () => {
             <Text className="text-white font-poppins-semibold text-base text-center">Aplicar</Text>
           </TouchableOpacity>
         )}
-        
+
+        <TouchableOpacity
+          onPress={() => setReportModalVisible(true)}
+          className="bg-orange-500 rounded-full px-6 py-2 mt-4 flex-row items-center justify-center"
+        >
+          <Icon name="flag" size={20} color="white" />
+          <Text className="text-white font-poppins-semibold text-base text-center ml-2">Reportar Oferta</Text>
+        </TouchableOpacity>
+
         <TouchableOpacity
           onPress={() => router.back()}
           className="bg-gray-200 rounded-full px-6 py-2 mt-2"
@@ -263,6 +324,13 @@ const JobDetails = () => {
           <Text className="text-gray-700 font-poppins-semibold text-base text-center">Volver</Text>
         </TouchableOpacity>
       </ScrollView>
+
+      <ReportJobModal
+        visible={reportModalVisible}
+        onClose={() => setReportModalVisible(false)}
+        jobId={job.id}
+        jobTitle={job.titulo}
+      />
     </SafeAreaView>
   );
 };

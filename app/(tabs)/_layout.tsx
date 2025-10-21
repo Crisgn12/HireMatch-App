@@ -34,7 +34,29 @@ export default function TabsLayout() {
             ),
           }}
         />
+
+        <Tabs.Screen
+          name="saved"
+          options={{
+            title: 'Guardadas',
+            tabBarLabel: 'Guardadas',
+            tabBarIcon: ({ color, size }) => (
+            <Icon name="bookmark" size={size} color={color} />
+            ),
+          }}
+        />
         
+          <Tabs.Screen
+          name="chats"
+          options={{
+            title: 'Mis Chats',
+            tabBarLabel: 'Chats',
+            tabBarIcon: ({ color, size }) => (
+              <Icon name="chat" size={size} color={color} />
+            ),
+          }}
+        />
+
         <Tabs.Screen
           name="profile"
           options={{

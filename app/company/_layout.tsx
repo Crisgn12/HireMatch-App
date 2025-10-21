@@ -21,7 +21,7 @@ const CompanyLayout = () => {
           name="jobOffers"
           options={{
             title: 'Mis Ofertas',
-            tabBarLabel: 'Inicio',
+            tabBarLabel: 'Mis ofertas',
             tabBarIcon: ({ color, size }) => (
               <Icon name="cases" size={size} color={color} />
             ),
@@ -36,6 +36,28 @@ const CompanyLayout = () => {
           }}
         />
         
+        <Tabs.Screen
+          name="chats"
+          options={{
+            title: 'Mis Chats',
+            tabBarLabel: 'Chats',
+            tabBarIcon: ({ color, size }) => (
+              <Icon name="chat" size={size} color={color} />
+            ),
+          }}
+        />
+
+        <Tabs.Screen
+          name="stats"
+          options={{
+            title: 'Mis Estadísticas',
+            tabBarLabel: 'Estadísticas',
+            tabBarIcon: ({ color, size }) => (
+              <Icon name="bar-chart" size={size} color={color} />
+            ),
+          }}
+        />
+
         <Tabs.Screen
           name="profile"
           options={{
